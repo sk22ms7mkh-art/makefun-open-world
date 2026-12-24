@@ -1,0 +1,52 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Starlight Vale — Open World</title>
+<style>body{margin:0;background:#0b1026;color:#fff;font-family:system-ui;text-align:center}canvas{background:#7ec850;display:block;margin:8px auto;border:3px solid #fff;border-radius:10px}#hud{font-size:18px;padding:8px}</style></head>
+<body><div id="hud">🌟 Starlight Vale — WASD/方向键移动 · Shift 疾跑 · E 上/下小车 · 任务：收集 5 颗星星送到灯塔</div>
+<canvas id="c" width="960" height="600"></canvas>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const W=2400,H=1600;let keys={},cam={x:0,y:0};
+let p={x:200,y:800,r:16,speed:3.2,inCar:false,stars:0,won:false};
+const car={x:280,y:820};
+const landmarks=[{x:300,y:300,n:'🏠 村庄',c:'#e8b04b'},{x:1200,y:250,n:'🏰 城堡',c:'#9aa3b2'},{x:2050,y:350,n:'🗼 灯塔',c:'#e74c3c'},{x:600,y:1250,n:'🌲 松林',c:'#2e7d32'},{x:1600,y:1250,n:'🏖️ 湖畔',c:'#4aa3df'},{x:1200,y:800,n:'⛲ 广场',c:'#c9a0dc'}];
+let stars=[{x:450,y:420},{x:1100,y:600},{x:1750,y:900},{x:800,y:1350},{x:2000,y:1300}].map(s=>({...s,got:false}));
+const trees=Array.from({length:140},(_,i)=>({x:(i*173)%W,y:(i*311)%H,r:14+(i%3)*5}));
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.key.toLowerCase()==='e'){if(!p.inCar&&Math.hypot(p.x-car.x,p.y-car.y)<60)p.inCar=true;else if(p.inCar){p.inCar=false;p.x=car.x+40;}}});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+function step(){
+ let sp=(keys['shift']?5.5:3.2)*(p.inCar?2.4:1);
+ if(keys['w']||keys['arrowup'])p.y-=sp;if(keys['s']||keys['arrowdown'])p.y+=sp;
+ if(keys['a']||keys['arrowleft'])p.x-=sp;if(keys['d']||keys['arrowright'])p.x+=sp;
+ p.x=Math.max(20,Math.min(W-20,p.x));p.y=Math.max(20,Math.min(H-20,p.y));
+ if(p.inCar){car.x=p.x;car.y=p.y;}
+ stars.forEach(s=>{if(!s.got&&Math.hypot(p.x-s.x,p.y-s.y)<36){s.got=true;p.stars++;}});
+ if(p.stars===5&&Math.hypot(p.x-2050,p.y-350)<90)p.won=true;
+ cam.x=Math.max(0,Math.min(W-cv.width,p.x-cv.width/2));cam.y=Math.max(0,Math.min(H-cv.height,p.y-cv.height/2));
+ draw();requestAnimationFrame(step);
+}
+function draw(){
+ x.fillStyle='#7ec850';x.fillRect(0,0,cv.width,cv.height);
+ x.save();x.translate(-cam.x,-cam.y);
+ // roads / route
+ x.strokeStyle='#d9c08a';x.lineWidth=46;x.beginPath();x.moveTo(200,800);x.lineTo(1200,800);x.lineTo(2050,350);x.stroke();
+ x.beginPath();x.moveTo(1200,800);x.lineTo(1200,250);x.stroke();
+ x.beginPath();x.moveTo(200,800);x.lineTo(600,1250);x.lineTo(1600,1250);x.stroke();
+ // lake
+ x.fillStyle='#4aa3df';x.beginPath();x.ellipse(1750,1350,320,150,0,0,7);x.fill();
+ trees.forEach(t=>{x.fillStyle='#2e7d32';x.beginPath();x.arc(t.x,t.y,t.r,0,7);x.fill();});
+ landmarks.forEach(l=>{x.fillStyle=l.c;x.fillRect(l.x-55,l.y-45,110,90);x.fillStyle='#fff';x.font='bold 24px system-ui';x.textAlign='center';x.fillText(l.n,l.x,l.y-60);});
+ stars.forEach(s=>{if(!s.got){x.font='42px system-ui';x.textAlign='center';x.fillText('⭐',s.x,s.y);}});
+ // car
+ x.fillStyle='#e74c3c';x.fillRect(car.x-34,car.y-18,68,36);x.fillStyle='#222';[[-22,-20],[22,-20],[-22,14],[22,14]].forEach(w=>{x.beginPath();x.arc(car.x+w[0],car.y+w[1],9,0,7);x.fill();});
+ x.font='20px system-ui';x.fillText('🚗 E',car.x,car.y-30);
+ // player
+ if(!p.inCar){x.fillStyle='#ffcc66';x.beginPath();x.arc(p.x,p.y-14,12,0,7);x.fill();x.fillStyle='#3355cc';x.fillRect(p.x-11,p.y-2,22,30);}
+ x.restore();
+ // minimap
+ x.fillStyle='rgba(0,0,0,.55)';x.fillRect(cv.width-190,12,178,122);x.strokeStyle='#fff';x.strokeRect(cv.width-190,12,178,122);
+ landmarks.forEach(l=>{x.fillStyle=l.c;x.fillRect(cv.width-190+l.x/W*178-3,12+l.y/H*122-3,6,6);});
+ x.fillStyle='#ff0';x.beginPath();x.arc(cv.width-190+p.x/W*178,12+p.y/H*122,5,0,7);x.fill();
+ x.fillStyle='#fff';x.font='bold 22px system-ui';x.textAlign='left';
+ x.fillText(p.won?'🎉 任务完成！星星已送到灯塔':`⭐ ${p.stars}/5  ${p.stars<5?'收集星星':'前往灯塔 🗼'}  ${p.inCar?'🚗 驾驶中':''}`,16,34);
+}
+step();
+</script></body></html>
